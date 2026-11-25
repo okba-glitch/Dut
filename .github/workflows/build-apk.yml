@@ -12,10 +12,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Locate project folder
+        run: |
+          PKG=$(find . -maxdepth 3 -name package.json -not -path "*/node_modules/*" | head -n 1)
+          if [ -z "$PKG" ]; then echo "package.json not found in the repository"; ls -la; exit 1; fi
+          DIR=$(dirname "$PKG")
+          echo "APP_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "Project folder: $DIR"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - uses: actions/setup-java@v4
         with:
@@ -23,17 +30,20 @@ jobs:
           java-version: 17
 
       - name: Install dependencies
-        run: npm ci
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
       - name: Generate native Android project (Expo prebuild)
+        working-directory: ${{ env.APP_DIR }}
         run: npx expo prebuild --platform android --no-install
 
       - name: Build release APK
-        working-directory: android
+        working-directory: ${{ env.APP_DIR }}/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk DeutschPro.apk
+        run: cp "$APP_DIR/android/app/build/outputs/apk/release/app-release.apk" DeutschPro.apk
 
       - uses: actions/upload-artifact@v4
         with:
