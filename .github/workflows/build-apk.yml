@@ -12,6 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unzip project if the repository only contains a .zip
+        run: |
+          if [ -z "$(find . -maxdepth 3 -name package.json -not -path './node_modules/*' | head -n 1)" ]; then
+            Z=$(ls ./*.zip 2>/dev/null | head -n 1)
+            if [ -n "$Z" ]; then echo "Unzipping $Z"; mkdir -p project && unzip -q "$Z" -d project; fi
+          fi
+
       - name: Locate project folder
         run: |
           PKG=$(find . -maxdepth 3 -name package.json -not -path "*/node_modules/*" | head -n 1)
